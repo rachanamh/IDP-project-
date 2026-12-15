@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeatherGPT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eaf2fb;display:flex;justify-content:center}
+#app{width:100%;max-width:640px;height:100vh;display:flex;flex-direction:column;background:#fff}
+header{background:#1f4e79;color:#fff;padding:12px}header h1{margin:0 0 8px;font-size:20px}
+.bar{display:flex;gap:6px;flex-wrap:wrap}select,button,input{padding:8px;border-radius:6px;border:1px solid #bbb;font-size:14px}
+#places{padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap;background:#f4f8fc}
+.chip{background:#d6e6f7;border-radius:14px;padding:4px 10px;cursor:pointer;font-size:13px}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:85%;padding:9px 12px;border-radius:12px;line-height:1.4;white-space:pre-wrap}
+.u{align-self:flex-end;background:#1f4e79;color:#fff}.b{align-self:flex-start;background:#eef1f5}
+.al{padding:8px;border-radius:6px;font-size:14px;margin-top:6px}.warn{background:#fff3cd}.danger{background:#f8d7da}
+.row{display:flex;gap:6px;padding:10px;border-top:1px solid #ddd}.row input{flex:1}
+.mini{font-size:12px;margin-top:6px}.mini a,.mini span{margin-right:10px;color:#1f4e79;cursor:pointer;text-decoration:underline}
+</style></head><body><div id="app">
+<header><h1>WeatherGPT</h1><div class="bar">
+<select id="prof"><option value="everyday">Everyday</option>
+<optgroup label="Land"><option value="farmer">Farmer</option><option value="traveler">Traveler</option></optgroup>
+<optgroup label="Water"><option value="fisherman">Fisherman</option><option value="navy">Navy</option></optgroup>
+<optgroup label="Air"><option value="aviation">Aviation / Aerospace</option></optgroup></select>
+<select id="lang"><option>English</option><option>Hindi</option><option>Kannada</option></select>
+</div></header>
+<div id="places"></div><div id="chat"></div>
+<div class="row"><input id="q" placeholder="Ask e.g. Will it rain tomorrow in Mysuru?"><button id="mic">🎤</button><button id="send">Send</button></div>
+</div><script>
+const $=id=>document.getElementById(id), chat=$('chat');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const codes={English:'en-IN',Hindi:'hi-IN',Kannada:'kn-IN'};
+let lastCity=null;
+function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=1e9;return d}
+async function loadPlaces(){const p=await (await fetch('/api/places')).json();$('places').innerHTML='';
+ p.forEach(n=>{const s=document.createElement('span');s.className='chip';s.textContent='📍 '+n;
+  s.onclick=()=>{$('q').value='Weather in '+n;send()};s.oncontextmenu=e=>{e.preventDefault();fetch('/api/places/'+n,{method:'DELETE'}).then(loadPlaces)};$('places').appendChild(s)})}
+async function send(){
+ const msg=$('q').value.trim();if(!msg)return;$('q').value='';add(msg,'u');const w=add('Thinking...','b');
+ try{const r=await (await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({message:msg,profession:$('prof').value,lang:$('lang').value,city:lastCity})})).json();
+  w.textContent=r.reply;if(r.place)lastCity=r.place;
+  (r.alerts||[]).forEach(a=>{const d=document.createElement('div');d.className='al '+a.level;d.textContent=(a.level=='danger'?'🚨 ':'⚠️ ')+a.text;w.appendChild(d)});
+  const m=document.createElement('div');m.className='mini';
+  const wa=document.createElement('a');wa.textContent='Share on WhatsApp';wa.target='_blank';
+  wa.href='https://wa.me/?text='+encodeURIComponent('WeatherGPT: '+r.reply+(r.alerts||[]).map(a=>'\n'+a.text).join(''));m.appendChild(wa);
+  if(r.place){const s=document.createElement('span');s.textContent='Save '+r.place;s.onclick=()=>fetch('/api/places/'+r.place,{method:'POST'}).then(loadPlaces);m.appendChild(s)}
+  w.appendChild(m);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(r.reply);u.lang=codes[$('lang').value];speechSynthesis.speak(u);
+ }catch(e){w.textContent='Could not reach the server. Is the backend running?'}}
+$('send').onclick=send;$('q').onkeydown=e=>{if(e.key=='Enter')send()};
+$('mic').onclick=()=>{if(!SR)return alert('Voice input needs Chrome or Edge');const r=new SR();r.lang=codes[$('lang').value];
+ r.onresult=e=>{$('q').value=e.results[0][0].transcript;send()};r.start()};
+add('Hi! Pick your profile above (or stay on Everyday) and ask me anything about weather. Tap 🎤 to speak.','b');loadPlaces();
+</script></body></html>
