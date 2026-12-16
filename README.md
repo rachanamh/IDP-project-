@@ -1,16 +1,10 @@
-# WeatherGPT - how to run
+# WeatherGPT v2 - how to run
+1. py -3.13 -m pip install -r requirements.txt
+2. (optional, for Hindi/Kannada and smarter replies) set a free Gemini key from https://aistudio.google.com :
+   Windows PowerShell:  $env:GEMINI_API_KEY="your_key"
+3. py -3.13 -m uvicorn backend:app --reload
+4. Open http://127.0.0.1:8000 in Chrome
 
-1. Install Python 3.10+ and open this folder in VS Code terminal.
-2. pip install -r requirements.txt
-3. (Optional, for the AI replies and Hindi/Kannada) get a free key at https://aistudio.google.com
-   - Windows:  set GEMINI_API_KEY=your_key
-   - Mac/Linux: export GEMINI_API_KEY=your_key
-   Without a key it still works, with simple English replies.
-4. uvicorn backend:app --reload
-5. Open http://127.0.0.1:8000
-
-Try: "Will it rain tomorrow in Mysuru?", "How were the waves in Mangalore?" (choose Fisherman),
-"Should I irrigate in Mandya?" (choose Farmer), "Weather in Delhi same day last year".
-Right-click a saved place to delete it.
-
-Files: backend.py (FastAPI + Open-Meteo + Gemini + SQLite), frontend/index.html (chat UI, voice).
+Features: live weather, 7-day cards, rain timing ("when will it rain"), Yes/No answers, alerts + safety steps,
+regions (South India...), compare cities, typo correction + "did you mean", my-location button,
+Land/Water/Air profession modes, health tips, saved places, weather diary, WhatsApp sharing, voice in/out.
