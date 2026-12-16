@@ -3,25 +3,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WeatherGPT</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eaf2fb;display:flex;justify-content:center}
-#app{width:100%;max-width:640px;height:100vh;display:flex;flex-direction:column;background:#fff}
-header{background:#1f4e79;color:#fff;padding:12px}header h1{margin:0 0 8px;font-size:20px}
-.bar{display:flex;gap:6px;flex-wrap:wrap}select,button,input{padding:8px;border-radius:6px;border:1px solid #bbb;font-size:14px}
-#places{padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap;background:#f4f8fc}
-.chip{background:#d6e6f7;border-radius:14px;padding:4px 10px;cursor:pointer;font-size:13px}
-#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:85%;padding:9px 12px;border-radius:12px;line-height:1.4;white-space:pre-wrap}
-.u{align-self:flex-end;background:#1f4e79;color:#fff}.b{align-self:flex-start;background:#eef1f5}
-.al{padding:8px;border-radius:6px;font-size:14px;margin-top:6px}.warn{background:#fff3cd}.danger{background:#f8d7da}
-.row{display:flex;gap:6px;padding:10px;border-top:1px solid #ddd}.row input{flex:1}
-.mini{font-size:12px;margin-top:6px}.mini a,.mini span{margin-right:10px;color:#1f4e79;cursor:pointer;text-decoration:underline}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#dfeaf7;display:flex;justify-content:center}
+#app{width:100%;max-width:700px;height:100vh;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 20px #0002}
+header{background:linear-gradient(135deg,#1f4e79,#2e86c1);color:#fff;padding:12px 14px}
+header h1{margin:0 0 8px;font-size:21px}.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+select,button,input{padding:8px;border-radius:8px;border:1px solid #bbb;font-size:14px}button{cursor:pointer;background:#fff}
+#places{padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap;background:#f1f6fc;min-height:8px}
+.chip{background:#d6e6f7;border-radius:14px;padding:5px 11px;cursor:pointer;font-size:13px;display:inline-block;margin:3px 4px 0 0}
+.chip:hover{background:#bcd7f2}.x{margin-left:6px;color:#a33;font-weight:bold}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f7fafd}
+.m{max-width:90%;padding:10px 13px;border-radius:14px;line-height:1.45;white-space:pre-wrap}
+.u{align-self:flex-end;background:#1f4e79;color:#fff}.b{align-self:flex-start;background:#fff;border:1px solid #e1e8f0}
+.al{padding:8px 10px;border-radius:8px;font-size:14px;margin-top:6px;white-space:normal}.warn{background:#fff3cd}.danger{background:#f8d7da}
+.safe{background:#fdecea;border-left:4px solid #c0392b;padding:8px 10px;margin-top:6px;border-radius:6px;font-size:13.5px;white-space:normal}
+.tips{margin-top:6px;font-size:13.5px;color:#245;background:#e8f5e9;padding:6px 10px;border-radius:8px;white-space:normal}
+.week{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px}
+.day{min-width:62px;text-align:center;background:#eef5fc;border-radius:10px;padding:6px 4px;font-size:12.5px}
+.day b{display:block}.day .e{font-size:20px}.day .r{color:#2471a3}
+.row{display:flex;gap:6px;padding:10px;border-top:1px solid #ddd;background:#fff}.row input{flex:1}
+.mini{font-size:12.5px;margin-top:8px}.mini a,.mini span{margin-right:12px;color:#1f4e79;cursor:pointer;text-decoration:underline}
 </style></head><body><div id="app">
-<header><h1>WeatherGPT</h1><div class="bar">
+<header><h1>🌦️ WeatherGPT</h1><div class="bar">
 <select id="prof"><option value="everyday">Everyday</option>
 <optgroup label="Land"><option value="farmer">Farmer</option><option value="traveler">Traveler</option></optgroup>
 <optgroup label="Water"><option value="fisherman">Fisherman</option><option value="navy">Navy</option></optgroup>
 <optgroup label="Air"><option value="aviation">Aviation / Aerospace</option></optgroup></select>
 <select id="lang"><option>English</option><option>Hindi</option><option>Kannada</option></select>
+<button id="loc" title="Use my location">📍 My location</button>
+<button id="spk" title="Spoken replies on/off">🔊</button>
 </div></header>
 <div id="places"></div><div id="chat"></div>
 <div class="row"><input id="q" placeholder="Ask e.g. Will it rain tomorrow in Mysuru?"><button id="mic">🎤</button><button id="send">Send</button></div>
@@ -29,25 +38,46 @@ header{background:#1f4e79;color:#fff;padding:12px}header h1{margin:0 0 8px;font-
 const $=id=>document.getElementById(id), chat=$('chat');
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const codes={English:'en-IN',Hindi:'hi-IN',Kannada:'kn-IN'};
-let lastCity=null;
-function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=1e9;return d}
+let lastCity=null,lastMsg='',myLoc=null,speakOn=true;
+function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=txt;return e}
+function add(t,c){const d=el('div','m '+c,t);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
 async function loadPlaces(){const p=await (await fetch('/api/places')).json();$('places').innerHTML='';
- p.forEach(n=>{const s=document.createElement('span');s.className='chip';s.textContent='📍 '+n;
-  s.onclick=()=>{$('q').value='Weather in '+n;send()};s.oncontextmenu=e=>{e.preventDefault();fetch('/api/places/'+n,{method:'DELETE'}).then(loadPlaces)};$('places').appendChild(s)})}
-async function send(){
- const msg=$('q').value.trim();if(!msg)return;$('q').value='';add(msg,'u');const w=add('Thinking...','b');
- try{const r=await (await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({message:msg,profession:$('prof').value,lang:$('lang').value,city:lastCity})})).json();
-  w.textContent=r.reply;if(r.place)lastCity=r.place;
-  (r.alerts||[]).forEach(a=>{const d=document.createElement('div');d.className='al '+a.level;d.textContent=(a.level=='danger'?'🚨 ':'⚠️ ')+a.text;w.appendChild(d)});
-  const m=document.createElement('div');m.className='mini';
-  const wa=document.createElement('a');wa.textContent='Share on WhatsApp';wa.target='_blank';
-  wa.href='https://wa.me/?text='+encodeURIComponent('WeatherGPT: '+r.reply+(r.alerts||[]).map(a=>'\n'+a.text).join(''));m.appendChild(wa);
-  if(r.place){const s=document.createElement('span');s.textContent='Save '+r.place;s.onclick=()=>fetch('/api/places/'+r.place,{method:'POST'}).then(loadPlaces);m.appendChild(s)}
-  w.appendChild(m);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(r.reply);u.lang=codes[$('lang').value];speechSynthesis.speak(u);
- }catch(e){w.textContent='Could not reach the server. Is the backend running?'}}
+ p.forEach(n=>{const s=el('span','chip','📍 '+n);const x=el('span','x','×');
+  x.onclick=e=>{e.stopPropagation();fetch('/api/places/'+encodeURIComponent(n),{method:'DELETE'}).then(loadPlaces)};
+  s.appendChild(x);s.onclick=()=>{$('q').value='Weather in '+n;send()};$('places').appendChild(s)})}
+function render(w,r){
+ w.textContent=r.reply;
+ if(r.place)lastCity=r.place;
+ if(r.forecast){const wk=el('div','week');r.forecast.forEach(d=>{const c=el('div','day');
+  c.appendChild(el('b','',d.day));c.appendChild(el('span','e',d.emoji));c.appendChild(el('div','',d.max+'° / '+d.min+'°'));c.appendChild(el('div','r','💧'+d.rain+'%'));wk.appendChild(c)});w.appendChild(wk)}
+ (r.alerts||[]).forEach(a=>w.appendChild(el('div','al '+a.level,(a.level=='danger'?'🚨 ':'⚠️ ')+a.text)));
+ if(r.safety&&r.safety.length){const s=el('div','safe');s.appendChild(el('b','','🛟 Safety steps'));r.safety.forEach(t=>s.appendChild(el('div','','• '+t)));w.appendChild(s)}
+ if(r.tips&&r.tips.length)w.appendChild(el('div','tips','💡 '+r.tips.join(' ')));
+ (r.chips||[]).forEach(c=>{const b=el('div','chip',c.label);b.onclick=()=>{if(c.send){$('q').value=c.send;send()}else ask(lastMsg,{city_override:c.city})};w.appendChild(b)});
+ const m=el('div','mini');
+ const wa=el('a','','Share on WhatsApp');wa.target='_blank';
+ wa.href='https://wa.me/?text='+encodeURIComponent('WeatherGPT: '+r.reply+(r.alerts||[]).map(a=>'\n'+a.text).join(''));m.appendChild(wa);
+ if(r.place&&r.place!=='Your location'){const s=el('span','','Save '+r.place);s.onclick=()=>fetch('/api/places/'+encodeURIComponent(r.place),{method:'POST'}).then(loadPlaces);m.appendChild(s)}
+ w.appendChild(m);chat.scrollTop=chat.scrollHeight;
+ if(speakOn&&'speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(r.reply);u.lang=codes[$('lang').value];speechSynthesis.speak(u)}}
+async function ask(msg,opts={}){
+ const w=add('Thinking...','b');
+ try{const body={message:msg,profession:$('prof').value,lang:$('lang').value,city:lastCity,city_override:opts.city_override||null};
+  if(myLoc){body.lat=myLoc.lat;body.lon=myLoc.lon}
+  const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  render(w,await res.json())}
+ catch(e){w.textContent='Could not reach the server. Is the backend running?'}}
+function send(){const msg=$('q').value.trim();if(!msg)return;$('q').value='';lastMsg=msg;add(msg,'u');ask(msg)}
 $('send').onclick=send;$('q').onkeydown=e=>{if(e.key=='Enter')send()};
+$('spk').onclick=()=>{speakOn=!speakOn;$('spk').textContent=speakOn?'🔊':'🔇';if(!speakOn)speechSynthesis.cancel()};
 $('mic').onclick=()=>{if(!SR)return alert('Voice input needs Chrome or Edge');const r=new SR();r.lang=codes[$('lang').value];
  r.onresult=e=>{$('q').value=e.results[0][0].transcript;send()};r.start()};
-add('Hi! Pick your profile above (or stay on Everyday) and ask me anything about weather. Tap 🎤 to speak.','b');loadPlaces();
+$('loc').onclick=()=>{if(myLoc){myLoc=null;$('loc').textContent='📍 My location';return}
+ navigator.geolocation.getCurrentPosition(p=>{myLoc={lat:p.coords.latitude,lon:p.coords.longitude};$('loc').textContent='📍 Using my location (tap to stop)';
+  $('q').value='Weather now';send()},()=>alert('Location permission was denied.'))};
+const hi=add('Hi! I am WeatherGPT. Pick your profile above (or stay on Everyday) and ask me anything about weather. Tap 🎤 to speak.','b');
+[{label:'Weather in Bengaluru',send:'Weather in Bengaluru'},{label:'Will it rain tomorrow in Mysuru?',send:'Will it rain tomorrow in Mysuru?'},
+ {label:'Weather in South India',send:'Weather in South India'},{label:'Compare Delhi and Mumbai',send:'Compare Delhi and Mumbai'}]
+ .forEach(c=>{const b=el('div','chip',c.label);b.onclick=()=>{$('q').value=c.send;send()};hi.appendChild(b)});
+loadPlaces();
 </script></body></html>
